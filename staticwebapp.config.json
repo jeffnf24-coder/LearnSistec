@@ -1,0 +1,5 @@
+{
+  "navigationFallback": { "rewrite": "/index.html", "exclude": ["/content/*", "/.auth/*"] },
+  "globalHeaders": { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin" },
+  "mimeTypes": { ".json": "application/json" }
+}
