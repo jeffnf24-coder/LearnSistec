@@ -1762,6 +1762,63 @@ Q.push(
  r:"Azure Bastion da acceso RDP/SSH por TLS a las VM sin exponer IP públicas. DDoS Network Protection protege los recursos con IP pública de la red virtual. Azure Firewall no se requiere en esta fase y genera un costo fijo por hora, por eso se desmarca."}
 );
 
+Q.push(
+/* ===== Hotspot 2 ===== */
+{id:"HS5",d:"CP",type:"screen",o:"3.1 Automatizar la implementación de máquinas virtuales",t:"Opciones de seguridad y cifrado de una VM.",
+ text:"Una VM que procesa datos financieros debe cumplir: cifrar el disco del sistema operativo y los discos de datos con claves administradas por la plataforma, cifrado en el propio host de la VM, e iniciar solo con firmware y arranque comprobados. No se requiere el cifrado con claves administradas por el cliente ni habilitar la compatibilidad con discos Ultra.\n\nMarque y desmarque las casillas necesarias.",
+ scr:{id:"hs5",crumb:"Inicio > Máquinas virtuales > Crear una máquina virtual",title:"Discos y seguridad",nav:["#Crear una máquina virtual","Datos básicos","Discos","Redes","Opciones avanzadas"],active:"Discos",
+  intro:"Elija las opciones de cifrado y de arranque seguro para la VM.",
+  fields:[
+  {id:"en",label:"Opciones de cifrado",kind:"boxes",options:["Cifrado en el host","Cifrado con claves administradas por el cliente","Habilitar compatibilidad con discos Ultra"],init:[2],answer:[0]},
+  {id:"sg",label:"Tipo de seguridad: Inicio seguro",kind:"boxes",options:["Habilitar arranque seguro","Habilitar vTPM","Supervisión de integridad del arranque"],init:[],answer:[0,1,2]}]},
+ r:"El cifrado en el host cifra los datos temporales y las cachés de disco de la VM desde el propio host. Las claves del cliente y los discos Ultra no se piden, y la compatibilidad Ultra (marcada por defecto aquí) se desmarca. El inicio seguro exige arranque seguro y vTPM, y la supervisión de integridad del arranque certifica que la VM arrancó con componentes de confianza."},
+{id:"HS6",d:"MO",type:"screen",o:"5.1 Supervisar recursos mediante Azure Monitor",t:"Configuración de diagnóstico de un recurso.",
+ text:"Debe enviar los registros de auditoría y las métricas de una cuenta de Key Vault a un área de trabajo de Log Analytics para consultarlos con KQL. No debe archivarlos en una cuenta de almacenamiento ni transmitirlos a un centro de eventos.\n\nEn la pantalla de configuración de diagnóstico, marque y desmarque lo necesario.",
+ scr:{id:"hs6",crumb:"Inicio > Almacenes de claves > kv-prod > Configuración de diagnóstico",title:"Configuración de diagnóstico",nav:["#Supervisión","Alertas","Métricas","Configuración de diagnóstico","Registros"],active:"Configuración de diagnóstico",
+  intro:"Una configuración de diagnóstico especifica la lista de categorías de datos de plataforma y los destinos a los que se envían.",
+  fields:[
+  {id:"cat",label:"Categorías de registros",kind:"boxes",options:["Audit Logs (AuditEvent)","Azure Policy Evaluation Details"],init:[1],answer:[0]},
+  {id:"met",label:"Métricas",kind:"boxes",options:["AllMetrics"],init:[],answer:[0]},
+  {id:"dst",label:"Detalles de destino",kind:"boxes",options:["Enviar a Log Analytics workspace","Archivar en una cuenta de almacenamiento","Transmitir a un centro de eventos"],init:[1],answer:[0]}]},
+ r:"El registro de auditoría de Key Vault es la categoría AuditEvent; las métricas son AllMetrics. Para consultar con KQL el destino debe ser un área de trabajo de Log Analytics. Almacenamiento (archivo) y Event Hubs no se piden, y la categoría de evaluación de Azure Policy marcada por defecto no es necesaria."},
+{id:"HS7",d:"MO",type:"screen",o:"5.2 Implementar copias de seguridad y recuperación",t:"Restauración de una VM desde una copia de seguridad.",
+ text:"Una VM fue dañada y debe recuperarla. Quiere conservar la VM original intacta para compararla, así que debe crear una nueva VM a partir del punto de recuperación y no sustituir los discos existentes. Los discos de datos deben incluirse.\n\nEn el asistente de restauración, marque y desmarque lo necesario.",
+ scr:{id:"hs7",crumb:"Inicio > Almacenes de Recovery Services > rsv-prod > Restaurar máquina virtual",title:"Restaurar máquina virtual",
+  intro:"Seleccione el punto de restauración y la forma de recuperar.",
+  fields:[
+  {id:"tp",label:"Configuración de restauración",kind:"boxes",options:["Crear nueva máquina virtual","Reemplazar los discos existentes","Restaurar discos"],init:[1],answer:[0]},
+  {id:"dd",label:"Discos que se incluyen",kind:"boxes",options:["Disco del sistema operativo","Disco de datos 1 (LUN 0)","Disco de datos 2 (LUN 1)"],init:[0],answer:[0,1,2]}],
+  stat:"<span>Punto de restauración: 17/12/2026 2:00 AM (coherente con la aplicación)</span>"},
+ r:"Crear nueva máquina virtual restaura el punto elegido como una VM nueva y deja intacta la original. 'Reemplazar los discos existentes' sobrescribiría la VM dañada. Para recuperar la VM completa deben incluirse el disco del sistema operativo y los dos de datos."},
+{id:"HS8",d:"ID",type:"screen",o:"1.3 Administrar suscripciones y gobernanza",t:"Etiquetas y bloqueos al crear un grupo de recursos.",
+ text:"El grupo de recursos rg-finanzas contiene recursos críticos de producción. Debe impedir que alguien elimine accidentalmente los recursos, pero sin impedir que se modifiquen. Además, quiere que el bloqueo se herede a todos los recursos del grupo.\n\nEn la pantalla, deje solo la configuración que lo cumple.",
+ scr:{id:"hs8",crumb:"Inicio > Grupos de recursos > rg-finanzas > Bloqueos",title:"Agregar bloqueo",
+  intro:"Los bloqueos se aplican en el ámbito en que se crean y los recursos secundarios los heredan.",
+  fields:[
+  {id:"lk",label:"Tipo de bloqueo",kind:"radio",options:["Eliminar (CanNotDelete)","Solo lectura (ReadOnly)"],answer:0},
+  {id:"nt",label:"Ámbito del bloqueo",kind:"boxes",options:["Grupo de recursos rg-finanzas","Suscripción","Un solo recurso"],init:[1,2],answer:[0]}]},
+ r:"Un bloqueo Eliminar permite leer y modificar, pero impide borrar; Solo lectura impediría también modificar. Aplicado en el grupo de recursos se hereda a todos los recursos que contiene. En la suscripción afectaría a todo lo demás y en un solo recurso no cubriría el grupo."},
+{id:"HS9",d:"SE",type:"screen",o:"Describir las funcionalidades de Microsoft Entra ID",t:"Directiva de acceso condicional.",
+ text:"Debe crear una directiva de acceso condicional que exija autenticación multifactor a los administradores cuando inicien sesión en cualquier aplicación en la nube, y que no se aplique a la cuenta de emergencia ('break glass'). La directiva debe quedar activada.\n\nMarque y desmarque lo necesario.",
+ scr:{id:"hs9",crumb:"Inicio > Microsoft Entra ID > Seguridad > Acceso condicional > Nueva directiva",title:"Nueva directiva",nav:["#Asignaciones","Usuarios","Aplicaciones o acciones en la nube","Condiciones","#Controles de acceso","Conceder","Sesión"],active:"Conceder",
+  intro:"Configure a quién se aplica la directiva y qué se exige.",
+  fields:[
+  {id:"us",label:"Incluir usuarios",kind:"boxes",options:["Todos los usuarios","Roles de directorio (administradores)","Cuenta de emergencia (excluir)"],init:[0],answer:[1]},
+  {id:"gr",label:"Conceder acceso",kind:"boxes",options:["Requerir autenticación multifactor","Requerir que el dispositivo se marque como compatible","Bloquear acceso"],init:[2],answer:[0]},
+  {id:"en",label:"Habilitar directiva",kind:"radio",options:["Solo informe","Activado","Desactivado"],answer:1}],
+  stat:"<span>Excluir: cuenta-emergencia@contoso.com</span>"},
+ r:"La directiva se dirige a los roles de directorio (administradores), no a todos los usuarios, y la cuenta de emergencia se excluye para no quedar bloqueado. El control de concesión es Requerir autenticación multifactor, no bloquear. Debe estar en 'Activado'; 'Solo informe' solo registra el efecto."},
+{id:"HS10",d:"ID",type:"screen",o:"1.2 Administrar el acceso a recursos de Azure",t:"Asignación de roles de Azure RBAC.",
+ text:"Debe dar a un equipo de operaciones permiso para iniciar, detener y reiniciar máquinas virtuales, pero no para crear ni eliminar nada más, y solo en el grupo de recursos rg-ops. Siga el principio de privilegios mínimos.\n\nEn la pantalla, deje la configuración correcta.",
+ scr:{id:"hs10",crumb:"Inicio > Grupos de recursos > rg-ops > Control de acceso (IAM) > Agregar asignación de roles",title:"Agregar asignación de roles",
+  intro:"Seleccione un rol, a quién se asigna y en qué ámbito.",
+  fields:[
+  {id:"rl",label:"Rol",kind:"select",options:["Propietario","Colaborador","Colaborador de máquina virtual","Lector"],answer:2},
+  {id:"mb",label:"Miembros",kind:"boxes",options:["Grupo de seguridad: operaciones-ti","Usuario individual: administrador global","Todos los usuarios del directorio"],init:[],answer:[0]},
+  {id:"sc",label:"Ámbito",kind:"radio",options:["Suscripción","Grupo de recursos rg-ops","Grupo de administración raíz"],vertical:true,answer:1}]},
+ r:"Colaborador de máquina virtual puede administrar VM (incluido iniciar, detener y reiniciar); Colaborador o Propietario dan más permisos de los necesarios y Lector no permite operar. Asignar a un grupo de seguridad facilita la administración y el ámbito más estrecho, el grupo de recursos rg-ops, cumple privilegios mínimos."}
+);
+
 function qBody(q,dis,sol){
  const a=E.ans[q.id],d=dis?"disabled":"";
  switch(q.type){
