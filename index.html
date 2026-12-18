@@ -121,6 +121,13 @@ table.t{border-collapse:collapse;width:100%}table.t td,table.t th{border-bottom:
 .mock .rg label{margin-right:16px;display:inline-flex;gap:5px;align-items:center}
 .mock .rg.v label{display:flex;margin:3px 0}
 .mock .f.right select,.mock .f.right{outline:0}
+.mock .stk{display:block}.mock .stk>div:first-child{font-weight:600;margin-bottom:6px;font-size:13px}
+.mock .bx{display:flex;flex-wrap:wrap;gap:6px 18px}.mock .bx label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.mock .bx input{width:16px;height:16px;accent-color:#0f6cbd;cursor:pointer}.mock .bx input:disabled{cursor:default}
+.mock .intro{padding:10px 14px;font-size:12.5px;color:#444;border-bottom:1px solid #f0f2f5}
+.mock .hs{display:grid;grid-template-columns:150px 1fr}.mock .hs .nv{background:#f7f8fa;border-right:1px solid #e5e9ef;padding:8px 0;font-size:12.5px}
+.mock .nv div{padding:5px 14px;color:#444}.mock .nv .on{background:#e1ecf7;border-left:3px solid #0f6cbd;padding-left:11px;font-weight:600;color:#0b4f8a}.mock .nv .h{color:#777;font-size:11px;text-transform:uppercase;padding-top:9px}
+.mock .stat{padding:9px 14px;border-bottom:1px solid #f0f2f5}.mock .stat span{display:inline-block;border:1px solid #c8d0da;background:#f7f8fa;border-radius:2px;padding:3px 8px;margin:2px 6px 2px 0;color:#555}
 .mock .row.right{background:#eaf6ee}.mock .row.wrong{background:#fdeceb}
 .mock .scr{position:relative}
 /* EXAM UI */
@@ -288,14 +295,18 @@ function mockScreen(s,state,mode){ // mode: "edit" | "view" | "sol"
   const dis=mode==="edit"?"":"disabled";
   if(f.kind==="select") ctl=`<select data-f="${f.id}" ${dis}><option value="-1">— seleccionar —</option>${f.options.map((o,i)=>`<option value="${i}" ${v===i?"selected":""}>${esc(o)}</option>`).join("")}</select>`;
   else if(f.kind==="radio") ctl=`<div class="rg ${f.vertical?"v":""}">${f.options.map((o,i)=>`<label><input type="radio" name="m_${s.id}_${f.id}" data-f="${f.id}" value="${i}" ${v===i?"checked":""} ${dis}>${esc(o)}</label>`).join("")}</div>`;
+  else if(f.kind==="boxes"){const cv=v===undefined?(f.init||[]):v;ctl=`<div class="bx">${f.options.map((o,i)=>`<label><input type="checkbox" data-f="${f.id}" value="${i}" ${cv.includes(i)?"checked":""} ${dis}>${esc(o)}</label>`).join("")}</div>`;}
   else ctl=`<div class="rg v">${f.options.map((o,i)=>`<label><input type="checkbox" data-f="${f.id}" value="${i}" ${(v||[]).includes(i)?"checked":""} ${dis}>${esc(o)}</label>`).join("")}</div>`;
   let cls="";
   if(mode==="sol"){cls=fieldOK(f,v)?"right":"wrong";}
-  return `<div class="row ${cls}"><div>${esc(f.label)}</div><div>${ctl}</div></div>`;
+  return `<div class="row ${f.kind==="boxes"?"stk":""} ${cls}"><div>${esc(f.label)}</div><div>${ctl}</div></div>`;
  }).join("");
- return `<div class="mock"><div class="bc">${esc(s.crumb)}</div><div class="tt">${esc(s.title)}</div>${rows}${s.footer?`<div style="padding:10px 14px;display:flex;gap:8px"><span style="background:#0f6cbd;color:#fff;padding:5px 16px;border-radius:2px">${esc(s.footer)}</span><span style="border:1px solid #8a8f98;padding:5px 16px;border-radius:2px">Cancelar</span></div>`:""}</div>`;
+ const body=`${s.intro?`<div class="intro">${esc(s.intro)}</div>`:""}${rows}${s.stat?`<div class="stat">${s.stat}</div>`:""}`;
+ const inner=s.nav?`<div class="hs"><div class="nv">${s.nav.map(n=>n[0]==="#"?`<div class="h">${esc(n.slice(1))}</div>`:`<div class="${n===s.active?"on":""}">${esc(n)}</div>`).join("")}</div><div>${body}</div></div>`:body;
+ return `<div class="mock"><div class="bc">${esc(s.crumb)}</div><div class="tt">${esc(s.title)}</div>${inner}${s.footer?`<div style="padding:10px 14px;display:flex;gap:8px"><span style="background:#0f6cbd;color:#fff;padding:5px 16px;border-radius:2px">${esc(s.footer)}</span><span style="border:1px solid #8a8f98;padding:5px 16px;border-radius:2px">Cancelar</span></div>`:""}</div>`;
 }
 function fieldOK(f,v){
+ if(f.kind==="boxes"){if(v===undefined)v=f.init||[];return v.slice().sort().join()===f.answer.slice().sort().join();}
  if(f.kind==="check"){const a=(v||[]).slice().sort().join(),b=f.answer.slice().sort().join();return a===b;}
  return v===f.answer;
 }
@@ -1234,17 +1245,17 @@ function tick(){
  if(left===0){clearInterval(E.timer);modal("Se acabó el tiempo","<p>El tiempo del examen terminó. Se enviarán sus respuestas.</p>",[["Ver resultados",finish]])}
 }
 function isAnswered(q){
- const a=E.ans[q.id];if(a===undefined)return false;
+ const a=E.ans[q.id];if(a===undefined&&!(q.type==="screen"&&q.scr.fields.some(f=>f.kind==="boxes")))return false;
  switch(q.type){
   case"single":return a>=0;case"multi":return a.length===q.n;
   case"yesno":return a.length===q.rows.length&&a.every(v=>v!==undefined);
   case"dropdown":case"code":return a.length===q.blanks.length&&a.every(v=>v>=0);
   case"order":return a.length>0;case"dragdrop":return a.some(v=>v>=0);
-  case"screen":return q.scr.fields.every(f=>a[f.id]!==undefined&&(f.kind!=="check"||a[f.id].length));
+  case"screen":return q.scr.fields.every(f=>f.kind==="boxes"||(a&&a[f.id]!==undefined&&(f.kind!=="check"||a[f.id].length)));
  }
 }
 function grade(q){
- const a=E.ans[q.id];if(a===undefined)return 0;
+ const a=E.ans[q.id]||(q.type==="screen"?{}:undefined);if(a===undefined)return 0;
  switch(q.type){
   case"single":return a===q.ans?1:0;
   case"multi":return a.filter(x=>q.ans.includes(x)).length/q.ans.length;
@@ -1293,7 +1304,7 @@ function questionHTML(){
  return card;
 }
 function userText(q){
- const a=E.ans[q.id];if(a===undefined)return "<i>Sin respuesta</i>";
+ const a=E.ans[q.id]||(q.type==="screen"&&q.scr.fields.some(f=>f.kind==="boxes")?{}:undefined);if(a===undefined)return "<i>Sin respuesta</i>";
  switch(q.type){
   case"single":return `${LT[a]}. ${esc(q.opts[a])}`;
   case"multi":return a.length?a.map(i=>`${LT[i]}. ${esc(q.opts[i])}`).join("<br>"):"<i>Sin respuesta</i>";
@@ -1301,7 +1312,7 @@ function userText(q){
   case"dropdown":case"code":return q.blanks.map((b,i)=>`Lista ${i+1}: ${a[i]>=0?esc(b[a[i]]):"—"}`).join("<br>");
   case"order":return a.length?a.map((k,i)=>`${i+1}. ${esc(q.items[k])}`).join("<br>"):"<i>Sin respuesta</i>";
   case"dragdrop":return q.targets.map((t,i)=>`${esc(t)} → <b>${a[i]>=0?esc(q.src[a[i]]):"—"}</b>`).join("<br>");
-  case"screen":return q.scr.fields.map(f=>{const v=a[f.id];const txt=v===undefined?"—":Array.isArray(v)?v.map(x=>f.options[x]).join(", "):f.options?f.options[v]:v;return `${esc(f.label)}: <b>${esc(String(txt))}</b>`}).join("<br>");
+  case"screen":return q.scr.fields.map(f=>{const v=a[f.id]===undefined&&f.kind==="boxes"?(f.init||[]):a[f.id];const txt=v===undefined?"—":Array.isArray(v)?v.map(x=>f.options[x]).join(", "):f.options?f.options[v]:v;return `${esc(f.label)}: <b>${esc(String(txt))}</b>`}).join("<br>");
  }
  return "";
 }
@@ -1324,11 +1335,11 @@ function correctText(q){
   case"dropdown":case"code":return q.ans.map((v,i)=>`Lista ${i+1}: ${esc(q.blanks[i][v])}`).join("<br>");
   case"order":return q.ans.map((k,i)=>`${i+1}. ${esc(q.items[k])}`).join("<br>");
   case"dragdrop":return q.ans.map((v,i)=>`${esc(q.targets[i])} → <b>${esc(q.src[v])}</b>`).join("<br>");
-  case"screen":return q.scr.fields.map(f=>`${esc(f.label)}: <b>${f.kind==="check"?f.answer.map(i=>esc(f.options[i])).join(", "):esc(f.options[f.answer])}</b>`).join("<br>");
+  case"screen":return q.scr.fields.map(f=>`${esc(f.label)}: <b>${f.kind==="check"||f.kind==="boxes"?f.answer.map(i=>esc(f.options[i])).join(", "):esc(f.options[f.answer])}</b>`).join("<br>");
  }
 }
 function yourText(q){
- const a=E.ans[q.id];if(a===undefined)return '<span class="muted">Sin responder</span>';
+ const a=E.ans[q.id]||(q.type==="screen"&&q.scr.fields.some(f=>f.kind==="boxes")?{}:undefined);if(a===undefined)return '<span class="muted">Sin responder</span>';
  switch(q.type){
   case"single":return `${LT[a]}. ${esc(q.opts[a])}`;
   case"multi":return a.map(i=>`${LT[i]}. ${esc(q.opts[i])}`).join("<br>")||"—";
@@ -1336,7 +1347,7 @@ function yourText(q){
   case"dropdown":case"code":return a.map((v,i)=>`Lista ${i+1}: ${v>=0?esc(q.blanks[i][v]):"—"}`).join("<br>");
   case"order":return a.map((k,i)=>`${i+1}. ${esc(q.items[k])}`).join("<br>")||"—";
   case"dragdrop":return q.targets.map((t,i)=>`${esc(t)} → ${a[i]>=0?esc(q.src[a[i]]):"—"}`).join("<br>");
-  case"screen":return q.scr.fields.map(f=>{const v=a[f.id];return `${esc(f.label)}: ${v===undefined||(Array.isArray(v)&&!v.length)?"—":f.kind==="check"?v.map(i=>esc(f.options[i])).join(", "):esc(f.options[v])}`}).join("<br>");
+  case"screen":return q.scr.fields.map(f=>{const v=a[f.id]===undefined&&f.kind==="boxes"?(f.init||[]):a[f.id];return `${esc(f.label)}: ${v===undefined||(Array.isArray(v)&&!v.length)?"—":Array.isArray(v)?v.map(i=>esc(f.options[i])).join(", "):esc(f.options[v])}`}).join("<br>");
  }
 }
 function caseWrap(q,card){
@@ -1713,6 +1724,44 @@ mk("M108","MS102_6","Implementar cumplimiento","eDiscovery.","Debe buscar conten
 mk("M109","MS102_7","Administrar cumplimiento","Riesgo interno.","Quiere detectar posibles filtraciones de datos por parte de empleados que dejan la empresa. ¿Qué solución usa?",["Administración de riesgos internos de Purview","Acceso condicional","Autopilot","Azure Policy"],0,"Insider Risk Management correlaciona señales para identificar actividades de riesgo de usuarios internos.")
 );
 
+Q.push(
+/* ===== Hotspot: casillas que se marcan y desmarcan ===== */
+{id:"HS1",d:"ST",type:"screen",o:"2.2 Configurar y administrar cuentas de almacenamiento",t:"Generar una firma de acceso compartido (SAS) de cuenta.",
+ text:"Una aplicación de un socio necesita leer y listar blobs de la cuenta de almacenamiento. No debe poder usar Files, Queue ni Table, no debe poder escribir ni eliminar, y solo debe llegar a contenedores y objetos (no a las propiedades del servicio). El enlace debe funcionar solo por HTTPS.\n\nEn la pantalla, marque y desmarque las casillas hasta dejar la configuración que cumple los requisitos.",
+ scr:{id:"hs1",crumb:"Inicio > Cuentas de almacenamiento > stdocumentos",title:"Firma de acceso compartido",nav:["#Seguridad y redes","Redes","Claves de acceso","Firma de acceso compartido","Cifrado","#Administración de datos","Redundancia"],active:"Firma de acceso compartido",
+  intro:"Una firma de acceso compartido (SAS) es un URI que concede derechos restringidos a los recursos de Azure Storage. Esta SAS de cuenta delega acceso a varios servicios de almacenamiento.",
+  fields:[
+  {id:"sv",label:"Servicios permitidos",kind:"boxes",options:["Blob","File","Queue","Table"],init:[0,1,2,3],answer:[0]},
+  {id:"rt",label:"Tipos de recurso permitidos",kind:"boxes",options:["Servicio","Contenedor","Objeto"],init:[],answer:[1,2]},
+  {id:"pm",label:"Permisos permitidos",kind:"boxes",options:["Leer","Escribir","Eliminar","Enumerar","Agregar","Crear","Actualizar","Procesar"],init:[0,1,2,3,4,5,6,7],answer:[0,3]},
+  {id:"pr",label:"Protocolos permitidos",kind:"radio",options:["Solo HTTPS","HTTPS y HTTP"],answer:0}],
+  stat:"<span>Inicio: 17/12/2026 9:02 AM</span><span>Fin: 17/12/2026 5:17 PM</span><span>Clave de firma: key1</span>"},
+ r:"Para leer y enumerar blobs solo hacen falta el servicio Blob, los tipos de recurso Contenedor y Objeto (Servicio es para operaciones a nivel de cuenta) y los permisos Leer y Enumerar. Escribir, Eliminar, Agregar, Crear, Actualizar y Procesar sobran. Con 'Solo HTTPS' el token no se acepta por HTTP. Principio de privilegios mínimos."},
+{id:"HS2",d:"ST",type:"screen",o:"2.3 Configurar Azure Files y Blob Storage",t:"Protección de datos para restaurar blobs.",
+ text:"Debe poder restaurar los contenedores de una cuenta de almacenamiento Blob a un punto anterior en el tiempo, y recuperar blobs y contenedores eliminados por error. La cuenta no usa Azure Files, así que no se debe pagar la retención de recursos compartidos eliminados.\n\nMarque y desmarque las casillas para dejar la configuración mínima que lo cumple.",
+ scr:{id:"hs2",crumb:"Inicio > Cuentas de almacenamiento > stdocumentos > Protección de datos",title:"Protección de datos",nav:["#Administración de datos","Redundancia","Protección de datos","Almacenamiento de datos","Replicación de objetos"],active:"Protección de datos",
+  intro:"Elija las opciones de recuperación y de seguimiento. Algunas opciones dependen de otras.",
+  fields:[
+  {id:"rc",label:"Recuperación",kind:"boxes",options:["Habilitar la restauración a un momento dado para contenedores","Habilitar la eliminación temporal de blobs","Habilitar la eliminación temporal de contenedores","Habilitar la eliminación temporal de recursos compartidos de archivos"],init:[2,3],answer:[0,1,2]},
+  {id:"tr",label:"Seguimiento",kind:"boxes",options:["Habilitar el control de versiones de blobs","Habilitar la fuente de cambios de blobs"],init:[],answer:[0,1]}]},
+ r:"La restauración a un momento dado de contenedores requiere eliminación temporal de blobs, control de versiones y fuente de cambios (change feed); también conviene la eliminación temporal de contenedores para recuperar contenedores borrados. La eliminación temporal de recursos compartidos viene marcada por defecto, pero como no se usa Azure Files se desmarca."},
+{id:"HS3",d:"CP",type:"screen",o:"3.1 Automatizar la implementación de máquinas virtuales",t:"Puertos de entrada al crear una máquina virtual.",
+ text:"Va a crear una máquina virtual Windows que aloja un sitio web interno publicado por HTTPS. La administración remota se hará a través de Azure Bastion, por lo que no debe quedar ningún puerto de administración abierto a Internet.\n\nMarque y desmarque las casillas de los puertos de entrada públicos.",
+ scr:{id:"hs3",crumb:"Inicio > Máquinas virtuales > Crear una máquina virtual",title:"Reglas de puerto de entrada",
+  intro:"Seleccione los puertos de red de la máquina virtual que serán accesibles desde la red pública de Internet. Podrá especificar reglas más limitadas en la pestaña Redes.",
+  fields:[
+  {id:"ip",label:"Seleccionar puertos de entrada",kind:"boxes",options:["HTTP (80)","HTTPS (443)","SSH (22)","RDP (3389)"],init:[3],answer:[1]}],
+  stat:"<span>Imagen: Windows Server 2022 Datacenter</span><span>Tamaño: Standard_D2s_v5</span>"},
+ r:"El sitio se publica por HTTPS, así que solo se abre 443. RDP (3389), que viene marcado por defecto en Windows, se desmarca porque la administración será por Bastion; HTTP y SSH no se necesitan. Abrir RDP a Internet es una de las malas prácticas más comunes."},
+{id:"HS4",d:"NW",type:"screen",o:"4.1 Configurar redes virtuales",t:"Seguridad al crear una red virtual.",
+ text:"Está creando una red virtual para una carga de trabajo expuesta. Debe tener un host de salto administrado para conectarse a las VM sin IP pública, y protección contra ataques de denegación de servicio distribuido (DDoS). No necesita Azure Firewall en esta fase.\n\nMarque y desmarque las casillas necesarias.",
+ scr:{id:"hs4",crumb:"Inicio > Redes virtuales > Crear red virtual",title:"Seguridad",
+  intro:"Habilite servicios de seguridad opcionales para esta red virtual. Cada uno tiene un costo adicional.",
+  fields:[
+  {id:"sc",label:"Servicios de seguridad",kind:"boxes",options:["Habilitar Azure Bastion","Habilitar Azure Firewall","Habilitar Azure DDoS Network Protection"],init:[1],answer:[0,2]}]},
+ r:"Azure Bastion da acceso RDP/SSH por TLS a las VM sin exponer IP públicas. DDoS Network Protection protege los recursos con IP pública de la red virtual. Azure Firewall no se requiere en esta fase y genera un costo fijo por hora, por eso se desmarca."}
+);
+
 function qBody(q,dis,sol){
  const a=E.ans[q.id],d=dis?"disabled":"";
  switch(q.type){
@@ -1749,7 +1798,7 @@ function wire(){
  if(q.type==="yesno")x.querySelectorAll("table.yn input").forEach(i=>i.onchange=()=>{const k=+i.name.slice(1);const c=(E.ans[q.id]||q.rows.map(()=>undefined)).slice();c[k]=i.value==="1";set(c)});
  if(q.type==="dropdown"||q.type==="code")x.querySelectorAll("select[data-b]").forEach(s=>s.onchange=()=>{const c=(E.ans[q.id]||q.blanks.map(()=>-1)).slice();c[+s.dataset.b]=+s.value;set(c)});
  if(q.type==="screen")x.querySelectorAll(".mock [data-f]").forEach(el=>el.onchange=()=>{const o=Object.assign({},E.ans[q.id]||{});const f=q.scr.fields.find(z=>z.id===el.dataset.f);
-  if(f.kind==="check"){const arr=[...x.querySelectorAll(`.mock input[data-f="${f.id}"]:checked`)].map(z=>+z.value);o[f.id]=arr}else o[f.id]=+el.value;set(o)});
+  if(f.kind==="check"||f.kind==="boxes"){const arr=[...x.querySelectorAll(`.mock input[data-f="${f.id}"]:checked`)].map(z=>+z.value);o[f.id]=arr}else o[f.id]=+el.value;set(o)});
  if(q.type==="order"){
   const re=()=>{$("#qbody").innerHTML=qBody(q,false);wire()};
   const cur=()=>(E.ans[q.id]||[]).slice();
